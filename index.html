@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0e1014" />
+    <meta
+      name="description"
+      content="Trena AR: meça distâncias, alturas verticais e áreas com a câmera do celular direto no navegador."
+    />
+    <title>Trena AR — Medição Rápida</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css?v=6" />
+  </head>
+  <body>
+    <!-- Fullscreen 3D / AR Canvas -->
+    <canvas id="xr-canvas" aria-label="Visualização 3D de medição AR"></canvas>
+
+    <!-- Launch & Settings Screen -->
+    <main id="start-screen" class="start-screen">
+      <div class="start-container">
+        <header class="brand-header">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <rect x="2" y="8" width="24" height="12" rx="3" stroke="#F5B82E" stroke-width="2" />
+              <path
+                d="M7 8V13M11 8V11.5M15 8V14M19 8V11.5M23 8V13"
+                stroke="#F5B82E"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+          <div>
+            <h1>Trena AR</h1>
+            <p class="subtitle">Medição em Realidade Aumentada direto no navegador</p>
+          </div>
+        </header>
+
+        <!-- Compatibility & Launch Panel -->
+        <section class="panel launch-panel" aria-label="Iniciar medição">
+          <div class="compat-row">
+            <span id="compat-dot" class="status-dot status-searching" aria-hidden="true"></span>
+            <div class="compat-copy">
+              <strong id="compat-text">Verificando suporte da câmera AR...</strong>
+              <span id="compat-hint">Checando compatibilidade do navegador</span>
+            </div>
+          </div>
+
+          <div class="launch-actions">
+            <button id="btn-start-ar" type="button" class="btn-primary" disabled>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              Iniciar Medição AR
+            </button>
+
+            <button id="btn-start-sim" type="button" class="btn-secondary">
+              Testar no Simulador 3D
+            </button>
+          </div>
+        </section>
+
+        <!-- Preferences Panel -->
+        <section class="panel prefs-panel" aria-label="Preferências de medição">
+          <div class="pref-group">
+            <span class="pref-label">Unidade padrão</span>
+            <div class="segmented-control" role="group" aria-label="Selecionar unidade de medida">
+              <button type="button" class="seg-btn is-active" data-unit="cm" aria-pressed="true">cm</button>
+              <button type="button" class="seg-btn" data-unit="m" aria-pressed="false">m</button>
+              <button type="button" class="seg-btn" data-unit="mm" aria-pressed="false">mm</button>
+              <button type="button" class="seg-btn" data-unit="in" aria-pressed="false">pol</button>
+            </div>
+          </div>
+
+          <details class="calibration-details">
+            <summary>
+              <span>Ajuste fino de escala (opcional)</span>
+              <span id="scale-readout" class="mono-val">1.000× (+0.0%)</span>
+            </summary>
+            <div class="calibration-body">
+              <p class="calibration-note">
+                O sensor de câmera já vem calibrado de fábrica no aparelho. Use este fator apenas
+                se notar um desvio constante ao comparar com uma trena física.
+              </p>
+              <div class="slider-row">
+                <input
+                  id="scale-slider"
+                  type="range"
+                  min="0.95"
+                  max="1.05"
+                  step="0.002"
+                  value="1.0"
+                  aria-label="Fator de escala de calibração"
+                />
+                <button id="btn-reset-scale" type="button" class="btn-ghost-sm">Resetar</button>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- Saved History & Account -->
+        <section class="panel history-panel" aria-label="Histórico de medições">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2>Histórico</h2>
+              <span id="history-count" class="count-tag">0</span>
+            </div>
+            <div class="section-actions">
+              <div id="auth-signed-out">
+                <button id="btn-sign-in" type="button" class="btn-ghost-sm">Entrar com Google</button>
+              </div>
+              <div id="auth-signed-in" class="auth-signed-in hidden">
+                <span id="auth-user-email" class="auth-email"></span>
+                <button id="btn-clear-history" type="button" class="btn-ghost-sm hidden">Limpar</button>
+                <button id="btn-sign-out" type="button" class="btn-ghost-sm">Sair</button>
+              </div>
+            </div>
+          </div>
+          <a
+            id="open-browser-fallback"
+            class="browser-fallback-link hidden"
+            href="./"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open in Browser to Sign In
+          </a>
+          <div id="history-list" class="history-list"></div>
+        </section>
+
+        <footer class="start-footer">
+          <p>
+            Dica: mova o celular suavemente por 1–2s antes do primeiro ponto. No Chrome, toque em
+            <strong>Adicionar à tela inicial</strong> para abrir em tela cheia. · v1.4
+          </p>
+        </footer>
+      </div>
+    </main>
+
+    <!-- AR DOM Overlay HUD -->
+    <div id="ar-overlay" class="ar-overlay hidden" role="application" aria-label="Controles de medição AR">
+      <!-- Dynamic 3D -> 2D Projected Measurement Chips -->
+      <div id="labels-layer" class="labels-layer" aria-hidden="true"></div>
+      <div id="live-chip" class="measure-chip is-live"></div>
+      <div id="area-chip" class="measure-chip is-area"></div>
+
+      <!-- Top Instrument Bar -->
+      <div class="hud-top">
+        <button id="btn-exit-ar" type="button" class="hud-icon-btn" aria-label="Sair da medição">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+
+        <button id="btn-hud-debug" type="button" class="hud-telemetry" title="Toque para abrir diagnóstico">
+          <span id="tracking-dot" class="status-dot status-searching"></span>
+          <span id="live-distance-value" class="telemetry-value">--</span>
+        </button>
+
+        <div class="hud-right-group">
+          <button id="btn-mode-toggle" type="button" class="hud-pill-btn" aria-pressed="false" title="Alternar modo Livre / Vertical / Plano">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" />
+            </svg>
+            <span id="btn-mode-label">Livre</span>
+          </button>
+          <button id="btn-hud-unit" type="button" class="hud-pill-btn mono-val" aria-label="Alternar unidade">
+            CM
+          </button>
+        </div>
+      </div>
+
+      <!-- Lightweight on-screen AR diagnostic readout -->
+      <pre id="debug-panel" class="debug-panel hidden" aria-hidden="true"></pre>
+
+      <!-- Simulator hint (hidden in real AR) -->
+      <div id="sim-hint" class="sim-hint hidden">
+        Simulador 3D · Mesa: 120×70 cm · Caixa: 30×20×25 cm · Porta: 210×82 cm (arraste para mirar)
+      </div>
+
+      <!-- Bottom Control Dock -->
+      <div class="hud-bottom">
+        <div id="guidance-banner" class="guidance-banner">
+          Mova o celular devagar apontando para uma superfície
+        </div>
+
+        <div id="total-summary" class="total-summary hidden">
+          <span id="total-summary-label" class="total-label">Medida</span>
+          <strong id="total-summary-value" class="total-value">0,0 cm</strong>
+        </div>
+
+        <div class="dock-controls">
+          <div class="dock-side">
+            <button id="btn-undo" type="button" class="dock-btn" disabled aria-label="Desfazer último ponto" title="Desfazer">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+              </svg>
+              <span>Desfazer</span>
+            </button>
+            <button id="btn-clear" type="button" class="dock-btn" disabled aria-label="Limpar medição" title="Limpar">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18" />
+                <path d="M8 6V4h8v2" />
+                <path d="M19 6l-1 14H6L5 6" />
+              </svg>
+              <span>Limpar</span>
+            </button>
+          </div>
+
+          <button id="btn-add-point" type="button" class="shutter-btn" disabled aria-label="Marcar ponto">
+            <span class="shutter-inner">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+          </button>
+
+          <div class="dock-side dock-side-right">
+            <button id="btn-save" type="button" class="dock-btn" disabled aria-label="Salvar medição no histórico" title="Salvar">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+              <span>Salvar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="./dist/app.bundle.js?v=6"></script>
+  </body>
+</html>

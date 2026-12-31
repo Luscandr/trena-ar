@@ -1,0 +1,17 @@
+{
+  "name": "trena-ar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --minify --outfile=dist/app.bundle.js",
+    "start": "node server.js",
+    "test": "node --test tests/geometry.test.mjs"
+  },
+  "dependencies": {
+    "firebase": "^11.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

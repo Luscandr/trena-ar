@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "Measurement": {
+      "title": "Measurement",
+      "description": "A saved AR distance, height, polyline, or polygon area measurement owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "description": "Measurement mode: 'free' or 'vertical'.",
+          "maxLength": 16
+        },
+        "isClosed": {
+          "type": "boolean",
+          "description": "Whether the measurement is a closed polygon with area."
+        },
+        "segmentsMeters": {
+          "type": "array",
+          "description": "Ordered list of segment lengths in meters (1 to 100 items)."
+        },
+        "totalMeters": {
+          "type": "number",
+          "description": "Total length or perimeter in meters (>= 0, <= 1000)."
+        },
+        "areaSqMeters": {
+          "type": "number",
+          "description": "Optional polygon area in square meters (>= 0, <= 100000) or null."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when saved."
+        }
+      },
+      "required": ["ownerId", "mode", "isClosed", "segmentsMeters", "totalMeters", "createdAt"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Per-user display unit, optional fine scale multiplier, and haptics toggle.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "unit": {
+          "type": "string",
+          "description": "Preferred unit: cm, m, mm, or in.",
+          "maxLength": 8
+        },
+        "scaleFactor": {
+          "type": "number",
+          "description": "Optional calibration multiplier between 0.9 and 1.1."
+        },
+        "haptics": {
+          "type": "boolean",
+          "description": "Enable subtle vibration feedback when placing points."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": ["uid", "unit", "scaleFactor", "haptics", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/measurements/{measurementId}": {
+      "schema": "Measurement",
+      "description": "Private per-user saved AR measurements queried with where('ownerId', '==', uid)."
+    },
+    "/userPrefs/{userId}": {
+      "schema": "UserPreference",
+      "description": "Private per-user measurement preferences keyed by user UID."
+    }
+  }
+}

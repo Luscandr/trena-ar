@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection measurements (ID: auto-generated)
+//    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//    - mode: string (required, 'free' or 'vertical')
+//    - isClosed: bool (required)
+//    - segmentsMeters: list (required, size 1..100)
+//    - totalMeters: number (required, 0..1000)
+//    - areaSqMeters: number or null (optional, 0..100000)
+//    - createdAt: timestamp (required, immutable)
+// 2. Collection userPrefs (ID: userId == request.auth.uid)
+//    - uid: string (required, immutable, == userId, size 1..128)
+//    - unit: string (required, 'cm' | 'm' | 'mm' | 'in')
+//    - scaleFactor: number (required, 0.9..1.1)
+//    - haptics: bool (required)
+//    - updatedAt: timestamp (required)
+//
+// Access Matrix:
+// - measurements: get/list: owner only (resource.data.ownerId == request.auth.uid);
+//   create: signed-in owner (request.resource.data.ownerId == request.auth.uid) + schema validation;
+//   update: owner only + ownerId/createdAt immutable + schema validation;
+//   delete: owner only.
+// - userPrefs: get: owner only (request.auth.uid == userId); list: denied;
+//   create: owner only (uid == userId) + schema validation;
+//   update: owner only + uid immutable + schema validation;
+//   delete: owner only.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidMeasurement(data) {
+      return hasRequiredFields(data, ['ownerId', 'mode', 'isClosed', 'segmentsMeters', 'totalMeters', 'createdAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'mode', 'isClosed', 'segmentsMeters', 'totalMeters', 'areaSqMeters', 'createdAt'])
+        && data.ownerId is string
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.mode is string
+        && (data.mode == 'free' || data.mode == 'vertical')
+        && data.isClosed is bool
+        && data.segmentsMeters is list
+        && data.segmentsMeters.size() >= 1
+        && data.segmentsMeters.size() <= 100
+        && data.totalMeters is number
+        && data.totalMeters >= 0
+        && data.totalMeters <= 1000
+        && (!('areaSqMeters' in data) || data.areaSqMeters == null || (data.areaSqMeters is number && data.areaSqMeters >= 0 && data.areaSqMeters <= 100000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserPref(data) {
+      return hasRequiredFields(data, ['uid', 'unit', 'scaleFactor', 'haptics', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['uid', 'unit', 'scaleFactor', 'haptics', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
+        && data.unit is string
+        && (data.unit == 'cm' || data.unit == 'm' || data.unit == 'mm' || data.unit == 'in')
+        && data.scaleFactor is number
+        && data.scaleFactor >= 0.9
+        && data.scaleFactor <= 1.1
+        && data.haptics is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /measurements/{measurementId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidMeasurement(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidMeasurement(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /userPrefs/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidUserPref(request.resource.data);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['uid'])
+        && isValidUserPref(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
